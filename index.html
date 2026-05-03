@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskMate – Personal Assistant</title>
+  <meta name="description" content="Your smart personal task assistant with reminders" />
+  <meta name="theme-color" content="#0f0f0f" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface2: #242424;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #f0ede8;
+      --muted: #888;
+      --accent: #d4ff5c;
+      --accent-dark: #a8cc3a;
+      --danger: #ff5c5c;
+      --warn: #ffb347;
+      --success: #5cff9d;
+      --work: #5c9dff;
+      --personal: #c45cff;
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; }
+    body { overflow-x: hidden; }
+
+    /* INSTALL BANNER */
+    #install-banner {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface2); border-top: 1px solid var(--border2);
+      padding: 14px 20px; gap: 12px; align-items: center; z-index: 999;
+      font-size: 13px;
+    }
+    #install-banner.show { display: flex; }
+    #install-banner p { flex: 1; color: var(--muted); }
+    #install-banner p strong { color: var(--text); }
+    #btn-install {
+      background: var(--accent); color: #0f0f0f; border: none;
+      border-radius: var(--radius-sm); padding: 8px 16px; font-weight: 700;
+      font-family: 'Syne', sans-serif; font-size: 13px; cursor: pointer;
+    }
+    #btn-dismiss-install {
+      background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1;
+    }
+
+    /* NOTIFICATION PERMISSION */
+    #notif-prompt {
+      display: none; background: rgba(212,255,92,0.08);
+      border: 1px solid rgba(212,255,92,0.25); border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 16px; gap: 12px; align-items: center;
+    }
+    #notif-prompt.show { display: flex; }
+    #notif-prompt p { flex: 1; font-size: 13px; color: var(--muted); }
+    #notif-prompt p strong { color: var(--accent); }
+    #btn-allow-notif {
+      background: var(--accent); color: #0f0f0f; border: none;
+      border-radius: var(--radius-sm); padding: 7px 14px; font-weight: 700;
+      font-family: 'Syne', sans-serif; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    #btn-dismiss-notif { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; }
+
+    /* LAYOUT */
+    .app { max-width: 480px; margin: 0 auto; padding: 28px 18px 120px; }
+
+    /* HEADER */
+    .header { margin-bottom: 28px; }
+    .header-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
+    .header h1 { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700; color: var(--text); letter-spacing: -0.5px; }
+    .header h1 span { color: var(--accent); }
+    .date-line { font-size: 12px; color: var(--muted); }
+    .notif-status { font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border); color: var(--muted); cursor: pointer; white-space: nowrap; margin-top: 4px; }
+    .notif-status.on { border-color: rgba(92,255,157,0.3); color: var(--success); }
+
+    /* STATS */
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 12px; }
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-val { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 700; }
+    .stat-val.accent { color: var(--accent); }
+    .stat-val.warn { color: var(--warn); }
+
+    /* REMINDER BANNER */
+    #reminder-banner {
+      display: none; border-radius: var(--radius); padding: 13px 16px;
+      margin-bottom: 16px; gap: 10px; align-items: center;
+      border: 1px solid rgba(255,91,91,0.3); background: rgba(255,91,91,0.08);
+    }
+    #reminder-banner.show { display: flex; }
+    #reminder-banner.warn-mode { border-color: rgba(255,179,71,0.3); background: rgba(255,179,71,0.08); }
+    .banner-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); flex-shrink: 0; animation: pulse 1.4s infinite; }
+    .banner-dot.warn { background: var(--warn); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    #reminder-text { flex: 1; font-size: 13px; color: var(--text); }
+    #reminder-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; }
+
+    /* ADD FORM */
+    .add-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 20px;
+    }
+    .add-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+    .task-input-wrap { position: relative; margin-bottom: 10px; }
+    .task-input-wrap input {
+      width: 100%; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 11px 14px; color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 15px; outline: none;
+      transition: border-color 0.15s;
+    }
+    .task-input-wrap input:focus { border-color: var(--border2); }
+    .task-input-wrap input::placeholder { color: var(--muted); }
+    .form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .form-row select, .form-row input[type=datetime-local] {
+      flex: 1; min-width: 120px; background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 10px; color: var(--text);
+      font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none;
+    }
+    .form-row select option { background: #1a1a1a; }
+    .btn-add {
+      background: var(--accent); color: #0f0f0f; border: none;
+      border-radius: var(--radius-sm); padding: 9px 18px;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+      cursor: pointer; white-space: nowrap; transition: background 0.15s, transform 0.1s;
+    }
+    .btn-add:hover { background: var(--accent-dark); }
+    .btn-add:active { transform: scale(0.97); }
+
+    /* FILTERS */
+    .filters { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; }
+    .filters::-webkit-scrollbar { display: none; }
+    .filter-btn {
+      padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); font-size: 12px;
+      cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif;
+      transition: all 0.15s;
+    }
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(212,255,92,0.06); }
+
+    /* TASKS */
+    .task-list { display: flex; flex-direction: column; gap: 8px; }
+    .task-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 14px 14px 16px;
+      display: flex; align-items: flex-start; gap: 12px;
+      transition: border-color 0.15s, transform 0.15s;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    .task-card:hover { border-color: var(--border2); }
+    .task-card.done { opacity: 0.4; }
+    .task-card.overdue { border-left: 3px solid var(--danger); }
+    .task-card.due-soon { border-left: 3px solid var(--warn); }
+
+    .check-btn {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      border: 1.5px solid var(--border2); background: transparent;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: transparent; margin-top: 1px; transition: all 0.15s;
+    }
+    .check-btn:hover { border-color: var(--accent); }
+    .check-btn.checked { background: var(--accent); border-color: var(--accent); color: #0f0f0f; font-weight: 700; }
+
+    .task-body { flex: 1; min-width: 0; }
+    .task-title { font-size: 14px; font-weight: 500; color: var(--text); word-break: break-word; line-height: 1.4; }
+    .task-card.done .task-title { text-decoration: line-through; }
+    .task-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+
+    .badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; letter-spacing: 0.03em; }
+    .badge-work { background: rgba(92,157,255,0.15); color: var(--work); }
+    .badge-personal { background: rgba(196,92,255,0.15); color: var(--personal); }
+    .badge-urgent { background: rgba(255,92,92,0.15); color: var(--danger); }
+    .badge-high { background: rgba(255,179,71,0.15); color: var(--warn); }
+    .badge-medium { background: rgba(212,255,92,0.1); color: var(--accent); }
+    .badge-low { background: rgba(92,255,157,0.1); color: var(--success); }
+
+    .time-tag { font-size: 11px; color: var(--muted); }
+    .time-tag.overdue { color: var(--danger); font-weight: 500; }
+    .time-tag.soon { color: var(--warn); font-weight: 500; }
+
+    .del-btn {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 16px; padding: 2px 4px; border-radius: 6px; transition: all 0.15s;
+      opacity: 0.4; line-height: 1;
+    }
+    .del-btn:hover { opacity: 1; color: var(--danger); background: rgba(255,92,92,0.1); }
+
+    .empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+    .empty-icon { font-size: 32px; margin-bottom: 10px; }
+
+    /* COMPLETED SECTION */
+    .section-divider { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 20px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+
+<div id="install-banner">
+  <p><strong>Install TaskMate</strong> on your phone for lock screen & notifications</p>
+  <button id="btn-install">Install App</button>
+  <button id="btn-dismiss-install">✕</button>
+</div>
+
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <h1>Task<span>Mate</span></h1>
+      <button class="notif-status" id="notif-status-btn" onclick="requestNotifPermission()">🔔 Enable alerts</button>
+    </div>
+    <div class="date-line" id="date-line"></div>
+  </div>
+
+  <div id="notif-prompt" class="notif-prompt">
+    <p><strong>Allow notifications</strong> so TaskMate can remind you on your phone when tasks are overdue.</p>
+    <button id="btn-allow-notif" onclick="requestNotifPermission()">Allow</button>
+    <button id="btn-dismiss-notif" onclick="dismissNotifPrompt()">✕</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Total</div><div class="stat-val" id="s-total">0</div></div>
+    <div class="stat"><div class="stat-label">Done</div><div class="stat-val accent" id="s-done">0</div></div>
+    <div class="stat"><div class="stat-label">Overdue</div><div class="stat-val warn" id="s-overdue">0</div></div>
+  </div>
+
+  <div id="reminder-banner">
+    <div class="banner-dot" id="banner-dot"></div>
+    <span id="reminder-text"></span>
+    <button id="reminder-close" onclick="closeBanner()">✕</button>
+  </div>
+
+  <div class="add-card">
+    <div class="add-label">New Task</div>
+    <div class="task-input-wrap">
+      <input type="text" id="task-input" placeholder="What needs to be done?" />
+    </div>
+    <div class="form-row">
+      <select id="cat-select">
+        <option value="work">💼 Work</option>
+        <option value="personal">🙂 Personal</option>
+      </select>
+      <select id="pri-select">
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+        <option value="urgent">🔴 Urgent</option>
+        <option value="low">Low</option>
+      </select>
+      <input type="datetime-local" id="due-input" />
+      <button class="btn-add" onclick="addTask()">Add ↵</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('pending',this)">Pending</button>
+    <button class="filter-btn" onclick="setFilter('overdue',this)">Overdue</button>
+    <button class="filter-btn" onclick="setFilter('done',this)">Done</button>
+    <button class="filter-btn" onclick="setFilter('work',this)">Work</button>
+    <button class="filter-btn" onclick="setFilter('personal',this)">Personal</button>
+  </div>
+
+  <div class="task-list" id="task-list"></div>
+</div>
+
+<script>
+  // ── Data ──
+  let tasks = JSON.parse(localStorage.getItem('tm_tasks') || '[]');
+  let filter = 'all';
+  let deferredPrompt = null;
+  let notifDismissed = localStorage.getItem('tm_notif_dismissed') === '1';
+
+  function save() { localStorage.setItem('tm_tasks', JSON.stringify(tasks)); }
+  function ts() { return Date.now(); }
+
+  // ── Time helpers ──
+  function fmt(ms) {
+    const d = new Date(ms);
+    const today = new Date(); today.setHours(0,0,0,0);
+    const tomorrow = new Date(today); tomorrow.setDate(today.getDate()+1);
+    const tomorrowEnd = new Date(tomorrow); tomorrowEnd.setDate(tomorrow.getDate()+1);
+    const time = d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    if (d < today) return 'Overdue · ' + d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}) + ' ' + time;
+    if (d >= today && d < tomorrow) return 'Today · ' + time;
+    if (d >= tomorrow && d < tomorrowEnd) return 'Tomorrow · ' + time;
+    return d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}) + ' · ' + time;
+  }
+  function isOverdue(t) { return t.due && !t.done && t.due < ts(); }
+  function isSoon(t) { return t.due && !t.done && t.due > ts() && (t.due - ts()) < 3600000; }
+
+  // ── Notification ──
+  function requestNotifPermission() {
+    if (!('Notification' in window)) { alert('Notifications not supported on this browser.'); return; }
+    Notification.requestPermission().then(p => {
+      updateNotifBtn();
+      if (p === 'granted') {
+        document.getElementById('notif-prompt').classList.remove('show');
+        new Notification('TaskMate activated!', { body: "You'll now get reminders for overdue tasks.", icon: 'icon-192.png' });
+      }
+    });
+  }
+  function updateNotifBtn() {
+    const btn = document.getElementById('notif-status-btn');
+    if (!('Notification' in window)) { btn.style.display = 'none'; return; }
+    if (Notification.permission === 'granted') {
+      btn.textContent = '🔔 Alerts ON'; btn.classList.add('on');
+    } else {
+      btn.textContent = '🔕 Enable alerts'; btn.classList.remove('on');
+    }
+  }
+  function dismissNotifPrompt() {
+    document.getElementById('notif-prompt').classList.remove('show');
+    localStorage.setItem('tm_notif_dismissed', '1');
+    notifDismissed = true;
+  }
+  function showNotifPromptIfNeeded() {
+    if (!notifDismissed && 'Notification' in window && Notification.permission === 'default') {
+      document.getElementById('notif-prompt').classList.add('show');
+    }
+  }
+  function sendNotification(title, body) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', vibrate: [200,100,200] });
+    }
+  }
+
+  // ── Reminder logic ──
+  let lastNotifiedIds = new Set();
+  function checkReminders() {
+    const overdue = tasks.filter(t => isOverdue(t));
+    const soon = tasks.filter(t => isSoon(t));
+    const banner = document.getElementById('reminder-banner');
+    const dot = document.getElementById('banner-dot');
+
+    overdue.forEach(t => {
+      if (!lastNotifiedIds.has(t.id)) {
+        sendNotification('⚠️ Task Overdue', t.title);
+        lastNotifiedIds.add(t.id);
+      }
+    });
+    soon.forEach(t => {
+      const key = 'soon_' + t.id;
+      if (!lastNotifiedIds.has(key)) {
+        sendNotification('⏰ Due in less than 1 hour', t.title);
+        lastNotifiedIds.add(key);
+      }
+    });
+
+    if (overdue.length > 0) {
+      document.getElementById('reminder-text').textContent =
+        overdue.length === 1 ? `"${overdue[0].title}" is overdue!` : `${overdue.length} tasks are overdue!`;
+      dot.classList.remove('warn'); banner.classList.remove('warn-mode');
+      banner.classList.add('show');
+    } else if (soon.length > 0) {
+      document.getElementById('reminder-text').textContent =
+        soon.length === 1 ? `"${soon[0].title}" is due in less than 1 hour!` : `${soon.length} tasks due within an hour!`;
+      dot.classList.add('warn'); banner.classList.add('warn-mode');
+      banner.classList.add('show');
+    } else {
+      banner.classList.remove('show');
+    }
+  }
+  function closeBanner() { document.getElementById('reminder-banner').classList.remove('show'); }
+
+  // ── CRUD ──
+  function addTask() {
+    const title = document.getElementById('task-input').value.trim();
+    if (!title) return;
+    const dueVal = document.getElementById('due-input').value;
+    tasks.unshift({
+      id: ts() + Math.random(),
+      title,
+      category: document.getElementById('cat-select').value,
+      priority: document.getElementById('pri-select').value,
+      due: dueVal ? new Date(dueVal).getTime() : null,
+      done: false,
+      created: ts()
+    });
+    document.getElementById('task-input').value = '';
+    document.getElementById('due-input').value = '';
+    save(); render();
+  }
+  function toggleDone(id) {
+    const t = tasks.find(x => x.id == id);
+    if (!t) return;
+    t.done = !t.done; t.completedAt = t.done ? ts() : null;
+    if (t.done) lastNotifiedIds.delete(t.id);
+    save(); render();
+  }
+  function deleteTask(id) {
+    tasks = tasks.filter(x => x.id != id);
+    save(); render();
+  }
+  function setFilter(f, el) {
+    filter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active'); render();
+  }
+
+  // ── Render ──
+  function render() {
+    const all = tasks;
+    let visible;
+    if (filter === 'pending') visible = all.filter(t => !t.done);
+    else if (filter === 'done') visible = all.filter(t => t.done);
+    else if (filter === 'overdue') visible = all.filter(t => isOverdue(t));
+    else if (filter === 'work') visible = all.filter(t => t.category === 'work');
+    else if (filter === 'personal') visible = all.filter(t => t.category === 'personal');
+    else visible = all;
+
+    const done = all.filter(t => t.done).length;
+    const overdue = all.filter(t => isOverdue(t)).length;
+    document.getElementById('s-total').textContent = all.length;
+    document.getElementById('s-done').textContent = done;
+    document.getElementById('s-overdue').textContent = overdue;
+
+    const list = document.getElementById('task-list');
+    if (!visible.length) {
+      list.innerHTML = `<div class="empty"><div class="empty-icon">✅</div>No tasks here. Add one above!</div>`;
+      return;
+    }
+
+    const pending = visible.filter(t => !t.done);
+    const doneList = visible.filter(t => t.done);
+
+    let html = pending.map(t => taskHTML(t)).join('');
+    if (doneList.length) {
+      html += `<div class="section-divider">Completed (${doneList.length})</div>`;
+      html += doneList.map(t => taskHTML(t)).join('');
+    }
+    list.innerHTML = html;
+    checkReminders();
+  }
+
+  function taskHTML(t) {
+    const over = isOverdue(t), soon = isSoon(t);
+    let cls = 'task-card';
+    if (t.done) cls += ' done';
+    else if (over) cls += ' overdue';
+    else if (soon) cls += ' due-soon';
+    const checkCls = t.done ? 'check-btn checked' : 'check-btn';
+    const catBadge = `<span class="badge badge-${t.category}">${t.category === 'work' ? '💼 Work' : '🙂 Personal'}</span>`;
+    const priBadge = `<span class="badge badge-${t.priority}">${t.priority}</span>`;
+    let timeBadge = '';
+    if (t.due) {
+      let tc = 'time-tag';
+      if (over) tc += ' overdue'; else if (soon) tc += ' soon';
+      timeBadge = `<span class="${tc}">📅 ${fmt(t.due)}</span>`;
+    }
+    return `<div class="${cls}">
+      <button class="${checkCls}" onclick="toggleDone(${t.id})">✓</button>
+      <div class="task-body">
+        <div class="task-title">${escHtml(t.title)}</div>
+        <div class="task-meta">${catBadge}${priBadge}${timeBadge}</div>
+      </div>
+      <button class="del-btn" onclick="deleteTask(${t.id})">✕</button>
+    </div>`;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── PWA Install ──
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferredPrompt = e;
+    document.getElementById('install-banner').classList.add('show');
+  });
+  document.getElementById('btn-install').addEventListener('click', () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => {
+      deferredPrompt = null;
+      document.getElementById('install-banner').classList.remove('show');
+    });
+  });
+  document.getElementById('btn-dismiss-install').addEventListener('click', () => {
+    document.getElementById('install-banner').classList.remove('show');
+  });
+
+  // ── Service Worker ──
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(e => console.log('SW error', e));
+  }
+
+  // ── Init ──
+  document.getElementById('date-line').textContent =
+    new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  document.getElementById('task-input').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+  updateNotifBtn();
+  showNotifPromptIfNeeded();
+  render();
+  setInterval(() => { render(); }, 60000);
+</script>
+</body>
+</html>
